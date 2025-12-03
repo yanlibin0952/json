@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8"/>
+    <title>JSON 排序工具（双栏）</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <style>
+        :root {
+            --bg: #f5f7fb;
+            --card-bg: #ffffff;
+            --border: #e1e4ee;
+            --accent: #3b82f6;
+            --accent-soft: rgba(59, 130, 246, 0.1);
+            --text-main: #1f2933;
+            --text-sub: #6b7280;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC",
+            "Segoe UI", sans-serif;
+            background: radial-gradient(circle at top, #e0edff, #f5f7fb);
+            color: var(--text-main);
+        }
+
+        .app {
+            min-width: 1280px;
+            width: calc(100% - 100px);
+            margin: 16px auto 24px;
+            padding: 0 16px;
+        }
+
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .title-group h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .title-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: var(--accent-soft);
+            color: var(--accent);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+
+        .title-group p {
+            margin: 4px 0 0;
+            font-size: 13px;
+            color: var(--text-sub);
+        }
+
+        .toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: flex-end;
+        }
+
+        button {
+            border-radius: 999px;
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            font-size: 13px;
+            background: #ffffff;
+            color: var(--text-main);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+            outline: none;
+            white-space: nowrap;
+        }
+
+        button.primary {
+            background: var(--accent);
+            color: #ffffff;
+            border-color: var(--accent);
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.24);
+        }
+
+        button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow: none;
+        }
+
+        button.icon-only {
+            padding: 6px 8px;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-top: 8px;
+            min-height: 80vh; /* 主要增加显示空间的地方 */
+        }
+
+        @media (max-width: 900px) {
+            .layout {
+                grid-template-columns: 1fr;
+                min-height: 60vh;
+            }
+        }
+
+        .panel {
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            box-shadow: 0 10px 30px rgba(148, 163, 184, 0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 100%; /* 占满 layout 高度 */
+        }
+
+        .panel-header {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: linear-gradient(to right, #f9fafb, #f3f4ff);
+        }
+
+        .panel-title {
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: #111827;
+        }
+
+        .panel-tag {
+            font-size: 11px;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: #eef2ff;
+            color: #4f46e5;
+        }
+
+        .panel-actions {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .editor-wrapper {
+            display: flex;
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .line-numbers {
+            width: 48px;
+            background: #f3f4f6;
+            border-right: 1px solid var(--border);
+            padding: 8px 4px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: #9ca3af;
+            text-align: right;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .line-numbers span {
+            display: block;
+            line-height: 1.5;
+        }
+
+        textarea {
+            flex: 1;
+            border: none;
+            padding: 8px 10px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            line-height: 1.5;
+            resize: none;
+            outline: none;
+            background: #ffffff;
+            color: #111827;
+            overflow: auto;
+            tab-size: 2;
+        }
+
+        .panel-footer {
+            padding: 6px 12px;
+            border-top: 1px solid var(--border);
+            font-size: 11px;
+            color: var(--text-sub);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f9fafb;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            margin-right: 4px;
+        }
+
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .error {
+            color: #ef4444;
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="app-header">
+        <div class="title-group">
+            <h1>
+                JSON 排序工具（双栏）
+                <span class="title-badge">静态 · 本地运行</span>
+            </h1>
+            <p>支持 JSON 格式化、对象键排序 & 行号显示，左右两栏方便手动对比。</p>
+        </div>
+
+        <div class="toolbar">
+            <button id="formatBoth" class="primary">
+                同时格式化 & 排序
+            </button>
+            <button id="swap" class="icon-only" title="左右互换">
+                ↔︎
+            </button>
+            <button id="clearAll" class="icon-only" title="清空内容">
+                ✕
+            </button>
+        </div>
+    </div>
+
+    <div class="layout">
+        <!-- 左侧 JSON A -->
+        <section class="panel">
+            <header class="panel-header">
+                <div class="panel-title">
+                    JSON A
+                    <span class="panel-tag">左侧</span>
+                </div>
+                <div class="panel-actions">
+                    <button id="formatLeft">格式化 & 排序</button>
+                </div>
+            </header>
+            <div class="editor-wrapper">
+                <div class="line-numbers" id="lineNumbersLeft">
+                    <span>1</span>
+                </div>
+                <textarea id="jsonLeft" placeholder='在此粘贴或输入 JSON 字符串...'></textarea>
+            </div>
+            <footer class="panel-footer">
+                <div class="status">
+                    <span class="status-dot"></span>
+                    <span id="statusLeft">等待输入</span>
+                </div>
+                <span>Ctrl+Enter 可快速格式化</span>
+            </footer>
+        </section>
+
+        <!-- 右侧 JSON B -->
+        <section class="panel">
+            <header class="panel-header">
+                <div class="panel-title">
+                    JSON B
+                    <span class="panel-tag">右侧</span>
+                </div>
+                <div class="panel-actions">
+                    <button id="formatRight">格式化 & 排序</button>
+                </div>
+            </header>
+            <div class="editor-wrapper">
+                <div class="line-numbers" id="lineNumbersRight">
+                    <span>1</span>
+                </div>
+                <textarea id="jsonRight" placeholder='在此粘贴或输入另外一个 JSON...'></textarea>
+            </div>
+            <footer class="panel-footer">
+                <div class="status">
+                    <span class="status-dot"></span>
+                    <span id="statusRight">等待输入</span>
+                </div>
+                <span>与左侧一起使用进行对照</span>
+            </footer>
+        </section>
+    </div>
+</div>
+
+<script>
+  // 递归排序：对象键按字母升序
+  function sortJson (value) {
+    if (Array.isArray(value)) {
+      return value.map(sortJson)
+    } else if (value && typeof value === 'object') {
+      const sortedKeys = Object.keys(value).sort((a, b) =>
+        a.localeCompare(b, 'zh-Hans-CN')
+      )
+      const result = {}
+      sortedKeys.forEach((key) => {
+        result[key] = sortJson(value[key])
+      })
+      return result
+    }
+    return value
+  }
+
+  // 自动处理几种常见的“脏 JSON 字符串”情况
+  function smartParseJson (rawText) {
+    let text = rawText.trim()
+
+    // 1. 去掉首尾多余的单引号：' {...} '  =>  {...}
+    if (text.startsWith('\'') && text.endsWith('\'')) {
+      text = text.slice(1, -1).trim()
+    }
+
+    // 2. 处理 {\"ci\":\"...\"} 这种：把 \" 还原成 "
+    //   注意：这是应对你这种从日志里 copy 出来的场景
+    for (let i = 0; i < 10; i++) {
+      text = text.replace(/\\"/g, '"')
+    }
+
+    // 3. 第一次正常解析
+    let data = JSON.parse(text)
+
+    // 4. 如果解析出来还是字符串，并且看起来像 JSON，再继续往里解析
+    while (typeof data === 'string') {
+      const trimmed = data.trim()
+      if (
+        (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+        (trimmed.startsWith('[') && trimmed.endsWith(']'))
+      ) {
+        data = JSON.parse(trimmed)
+      } else {
+        break
+      }
+    }
+
+    return data
+  }
+
+  function formatAndSort (text, statusEl) {
+    if (!text.trim()) {
+      statusEl.textContent = '内容为空，无法格式化'
+      statusEl.classList.add('error')
+      return ''
+    }
+    try {
+      // ✅ 用 smartParseJson，而不是直接 JSON.parse
+      const parsed = smartParseJson(text)
+      const sorted = sortJson(parsed)
+      const formatted = JSON.stringify(sorted, null, 2)
+      statusEl.textContent = '格式化成功'
+      statusEl.classList.remove('error')
+      return formatted
+    } catch (e) {
+      statusEl.textContent = '解析失败: ' + e.message
+      statusEl.classList.add('error')
+      return null
+    }
+  }
+
+  // function formatAndSort (text, statusEl) {
+  //   if (!text.trim()) {
+  //     statusEl.textContent = '内容为空，无法格式化'
+  //     statusEl.classList.add('error')
+  //     return ''
+  //   }
+  //   try {
+  //     const parsed = JSON.parse(text)
+  //     const sorted = sortJson(parsed)
+  //     const formatted = JSON.stringify(sorted, null, 2)
+  //     statusEl.textContent = '格式化成功'
+  //     statusEl.classList.remove('error')
+  //     return formatted
+  //   } catch (e) {
+  //     statusEl.textContent = '解析失败: ' + e.message
+  //     statusEl.classList.add('error')
+  //     return null
+  //   }
+  // }
+
+  function updateLineNumbers (textarea, lineNumberEl) {
+    const lines = textarea.value.split('\n').length || 1
+    let html = ''
+    for (let i = 1; i <= lines; i++) {
+      html += '<span>' + i + '</span>'
+    }
+    lineNumberEl.innerHTML = html
+    lineNumberEl.scrollTop = textarea.scrollTop
+  }
+
+  const jsonLeft = document.getElementById('jsonLeft')
+  const jsonRight = document.getElementById('jsonRight')
+  const lineNumbersLeft = document.getElementById('lineNumbersLeft')
+  const lineNumbersRight = document.getElementById('lineNumbersRight')
+  const statusLeft = document.getElementById('statusLeft')
+  const statusRight = document.getElementById('statusRight')
+
+  function bindEditor (textarea, lineEl, statusEl, sideLabel) {
+    textarea.addEventListener('input', () => {
+      updateLineNumbers(textarea, lineEl)
+      if (textarea.value.trim()) {
+        statusEl.textContent =
+          sideLabel + '：已输入 ' + textarea.value.split('\n').length + ' 行'
+        statusEl.classList.remove('error')
+      } else {
+        statusEl.textContent = '等待输入'
+        statusEl.classList.remove('error')
+      }
+    })
+
+    textarea.addEventListener('scroll', () => {
+      lineEl.scrollTop = textarea.scrollTop
+    })
+
+    // Ctrl+Enter 快捷格式化
+    textarea.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.ctrlKey) {
+        e.preventDefault()
+        if (sideLabel.includes('A')) {
+          formatLeft()
+        } else {
+          formatRight()
+        }
+      }
+    })
+
+    updateLineNumbers(textarea, lineEl)
+  }
+
+  bindEditor(jsonLeft, lineNumbersLeft, statusLeft, 'JSON A')
+  bindEditor(jsonRight, lineNumbersRight, statusRight, 'JSON B')
+
+  function formatLeft () {
+    const result = formatAndSort(jsonLeft.value, statusLeft)
+    if (result !== null && result !== '') {
+      jsonLeft.value = result
+      updateLineNumbers(jsonLeft, lineNumbersLeft)
+    }
+  }
+
+  function formatRight () {
+    const result = formatAndSort(jsonRight.value, statusRight)
+    if (result !== null && result !== '') {
+      jsonRight.value = result
+      updateLineNumbers(jsonRight, lineNumbersRight)
+    }
+  }
+
+  document.getElementById('formatLeft').onclick = formatLeft
+  document.getElementById('formatRight').onclick = formatRight
+
+  document.getElementById('formatBoth').onclick = () => {
+    formatLeft()
+    formatRight()
+  }
+
+  document.getElementById('swap').onclick = () => {
+    const tmp = jsonLeft.value
+    jsonLeft.value = jsonRight.value
+    jsonRight.value = tmp
+    updateLineNumbers(jsonLeft, lineNumbersLeft)
+    updateLineNumbers(jsonRight, lineNumbersRight)
+    statusLeft.textContent = '已从右侧交换内容'
+    statusLeft.classList.remove('error')
+    statusRight.textContent = '已从左侧交换内容'
+    statusRight.classList.remove('error')
+  }
+
+  document.getElementById('clearAll').onclick = () => {
+    jsonLeft.value = ''
+    jsonRight.value = ''
+    updateLineNumbers(jsonLeft, lineNumbersLeft)
+    updateLineNumbers(jsonRight, lineNumbersRight)
+    statusLeft.textContent = '已清空'
+    statusLeft.classList.remove('error')
+    statusRight.textContent = '已清空'
+    statusRight.classList.remove('error')
+  }
+</script>
+</body>
+</html>
